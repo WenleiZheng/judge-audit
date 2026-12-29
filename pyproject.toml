@@ -1,0 +1,19 @@
+[project]
+name = "judge-audit"
+version = "0.1.0"
+description = "Audit of LLM hallucination judges against human annotations"
+requires-python = ">=3.12"
+dependencies = ["numpy>=2", "pandas>=2.2", "scikit-learn>=1.5", "matplotlib>=3.9"]
+
+[project.optional-dependencies]
+judge = ["mlx-lm>=0.24; sys_platform == 'darwin' and platform_machine == 'arm64'"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.7"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100

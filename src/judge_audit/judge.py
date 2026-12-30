@@ -13,6 +13,9 @@ JUDGES = {
     "llama": "mlx-community/Llama-3.2-3B-Instruct-4bit",
 }
 SCORES = ROOT / "reports" / "scores"
+# The Llama 3.2 chat template writes "Today Date" into the system prompt, which would make its scores depend on
+# the day of the run. The committed scores were produced around this date. Other templates ignore the value.
+TEMPLATE_DATE = "30 Dec 2026"
 
 
 def token_ids(tokenizer, words):
@@ -107,7 +110,8 @@ def main():
         for group in by_source.values():
             encoded = [
                 tokenizer.apply_chat_template(
-                    [{"role": "user", "content": build_prompt(row)}], add_generation_prompt=True
+                    [{"role": "user", "content": build_prompt(row)}], add_generation_prompt=True,
+                    date_string=TEMPLATE_DATE,
                 )
                 for row in group
             ]

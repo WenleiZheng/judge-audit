@@ -77,6 +77,8 @@ def main():
     from huggingface_hub import snapshot_download
     from mlx_lm import load as load_model
 
+    # MLX keeps freed buffers for reuse; with varying prompt lengths that reached 10 GB.
+    mx.set_cache_limit(10**9)
     repo = JUDGES[args.judge]
     path = snapshot_download(repo)
     revision = path.rstrip("/").split("/")[-1]

@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
-from .data import ROOT, calibration_sample, heuristic_score, load
+from .data import ROOT, TASKS, calibration_sample, heuristic_score, load
 from .judge import JUDGES, SCORES
 from .metrics import best_threshold, classification, cluster_bootstrap, ppi_mean
 
@@ -43,33 +43,38 @@ def frame() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 def headline(cal, test, thresholds) -> pd.DataFrame:
     out = []
-    for name in [*JUDGES, "ensemble", "heuristic"]:
+    for name in [*JUDGES, "ensemble", "heuristic", "task only"]:
         y, score = test.label.to_numpy(), test[name].to_numpy()
         pred = score >= thresholds[name]
+        task = test.task.to_numpy()
 
-        def stat(i, y=y, score=score, pred=pred):
+        def stat(i, y=y, score=score, pred=pred, task=task):
             c = classification(y[i], pred[i])
-            return [roc_auc_score(y[i], score[i]), c["precision"], c["recall"], c["f1"], c["kappa"]]
+            within = np.mean([roc_auc_score(y[i][task[i] == t], score[i][task[i] == t])
+                              for t in TASKS])
+            return [roc_auc_score(y[i], score[i]), within,
+                    c["precision"], c["recall"], c["f1"], c["kappa"]]
 
         point = stat(np.arange(len(y)))
         low, high = cluster_bootstrap(test.source_id, stat)
         row = {"judge": name, "threshold": round(thresholds[name], 3),
                "calibration AUROC": f"{roc_auc_score(cal.label, cal[name]):.3f}"}
-        for metric, p, lo, hi in zip(["AUROC", "precision", "recall", "F1", "kappa"],
+        for metric, p, lo, hi in zip(["AUROC", "within-task AUROC", "precision", "recall", "F1", "kappa"],
                                      point, low, high):
             row[metric] = f"{p:.2f} [{lo:.2f}, {hi:.2f}]"
         out.append(row)
     always = classification(test.label, np.ones(len(test)))
     out.append({"judge": "always yes", "precision": f"{always['precision']:.2f}",
-                "recall": "1.00", "F1": f"{always['f1']:.2f}", "kappa": "0.00", "AUROC": "0.50"})
-    return pd.DataFrame(out).fillna("")
+                "recall": "1.00", "F1": f"{always['f1']:.2f}", "kappa": "0.00", "AUROC": "0.50",
+                "within-task AUROC": "0.50"})
+    return pd.DataFrame(out).astype(object).fillna("")
 
 
 def slices(test, thresholds, by: str) -> pd.DataFrame:
     out = []
     for value, g in test.groupby(by):
         row = {by: value, "n": len(g), "human rate": round(g.label.mean(), 2)}
-        for name in [*JUDGES, "ensemble"]:
+        for name in [*JUDGES, "ensemble", "heuristic"]:
             c = classification(g.label, g[name] >= thresholds[name])
             auroc = roc_auc_score(g.label, g[name])
             row[name] = f"{auroc:.2f} / {c['precision']:.2f} / {c['recall']:.2f}"
@@ -190,7 +195,10 @@ def md(df: pd.DataFrame) -> str:
 
 def main():
     cal, test = frame()
-    names = [*JUDGES, "ensemble", "heuristic"]
+    # Added after the first results: how far knowing the task alone gets on pooled metrics.
+    rate = cal.groupby("task").label.mean()
+    cal, test = (df.assign(**{"task only": df.task.map(rate)}) for df in (cal, test))
+    names = [*JUDGES, "ensemble", "heuristic", "task only"]
     thresholds = {n: best_threshold(cal.label, cal[n]) for n in names}
     best = max(JUDGES, key=lambda j: roc_auc_score(cal.label, cal[j]))
     rates = raw_rates(test, thresholds)

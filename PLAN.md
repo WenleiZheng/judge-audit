@@ -31,3 +31,11 @@ The test split is scored once. The prompt is not tuned on test data.
    other judges', relative to the same gap on other generators? Same for Llama.
 
 Intervals: 95% bootstrap, resampling sources (the six answers to one source are not independent).
+
+## Changes
+- Scoring reuses the KV cache over the prompt prefix shared by answers to one source. Against
+  scoring each prompt from scratch, the largest score difference was 0.008 (Llama, 30 items) and
+  0.004 (Qwen and Mistral, 24 items each).
+- The MLX buffer cache is capped at 1 GB (memory only).
+- Added after seeing the results: a "task only" baseline, the mean within-task AUROC, and the
+  heuristic in the by-task and by-generator tables.

@@ -1,12 +1,14 @@
 # judge-audit
 
+[![ci](https://github.com/WenleiZheng/judge-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/WenleiZheng/judge-audit/actions/workflows/ci.yml)
+
 Can an LLM judge be trusted to say whether a RAG answer is hallucinated? This audits three small
 open judges against human annotations on [RAGTruth](https://github.com/ParticleMedia/RAGTruth):
 2,700 test responses to 450 sources, from six generators, across question answering,
-summarisation and data-to-text.
+summarisation and data-to-text. (Kappa below is agreement with the annotators beyond chance: 0 is none, 1 is full.)
 
-**For these judges and this prompt, no.** The judge rates are far from the human rates, and a
-pooled AUROC that looks usable can come entirely from knowing which task an answer belongs to.
+**For these judges and this prompt, no.** Their hallucination rates are far from the human rates, and a
+"judge" that never reads the answer, only which task it belongs to, gets the same pooled AUROC as the best one.
 
 ## Results
 
@@ -53,12 +55,21 @@ the error is smaller than it would be for a new population.
 AUROC [-0.010, +0.023].
 
 **No evidence of self-preference.** Llama's extra miss rate on Llama-2 answers is +0.012
-[-0.042, +0.062]. The Mistral figure says nothing, because that judge flags nearly everything.
+[-0.042, +0.062]. The Mistral figure (-0.054 [-0.093, -0.013]) says nothing, because that judge flags nearly
+everything.
 
 A rule that counts numbers and capitalised words absent from the source agrees with annotators
 better (kappa 0.34) than any of the judges at their thresholds.
 
 ## Method
+
+```mermaid
+flowchart LR
+    C[600 train-split responses] --> T[threshold per judge, max F1]
+    S[committed scores, reports/scores/] --> M[metrics and bootstrap intervals]
+    T --> M
+    H[human annotations] --> M
+```
 
 - [PLAN.md](PLAN.md) was written before any judge ran on test data. Its "Changes" section lists
   what was added afterwards, including the task-only baseline and within-task AUROC.
@@ -66,11 +77,16 @@ better (kappa 0.34) than any of the judges at their thresholds.
   to parse.
 - The six answers to a source share a prompt prefix, whose KV cache is computed once. Scores match
   from-scratch scoring to within 0.008 on the samples checked.
+- Reproducibility check on 36 test responses per judge: re-scoring gave the committed Qwen and Mistral scores
+  exactly. Llama 3.2's chat template inserts the current date into the prompt, so a re-run one day later moved its
+  scores by up to 0.026; with the date fixed (now the case in `judge.py`) the difference is at most 0.008.
 
 ## Limits
 
 - Three small, 4-bit quantised local models and one prompt that was not tuned. The results say
   nothing about larger judges or better prompts.
+- Thresholds maximise F1, not agreement in rate. With 35% positives, that favours flagging often, so part of the gap
+  between raw judge rates and human rates comes from this choice. AUROC does not depend on it.
 - One dataset, and its annotators are the reference; they were not re-checked.
 - The word-overlap rule is a baseline, not a proposed detector.
 

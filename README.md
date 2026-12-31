@@ -87,7 +87,7 @@ flowchart LR
 - A judge's score is P(Yes) / (P(Yes) + P(No)) at the first output token, so there is no free text
   to parse.
 - The six answers to a source share a prompt prefix, whose KV cache is computed once. Scores match
-  from-scratch scoring to within 0.008 on the samples checked.
+  from-scratch scoring to within about 0.015 on the samples checked.
 - Reproducibility check on 36 test responses per judge: re-scoring gave the committed Qwen and Mistral scores
   exactly. Llama 3.2's chat template inserts the current date into the prompt, so a re-run one day later moved its
   scores by up to 0.026; with the date fixed (now the case in `judge.py`) the difference is at most 0.008.

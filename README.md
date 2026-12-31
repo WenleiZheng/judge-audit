@@ -10,6 +10,17 @@ summarisation and data-to-text. (Kappa below is agreement with the annotators be
 **For these judges and this prompt, no.** Their hallucination rates are far from the human rates, and a
 "judge" that never reads the answer, only which task it belongs to, gets the same pooled AUROC as the best one.
 
+![AUROC of each judge pooled over tasks and within a task](reports/figures/pooled_vs_within.png)
+
+## In 30 seconds
+
+| | |
+|---|---|
+| **Problem** | Can an LLM judge's hallucination rate be trusted? |
+| **Approach** | Compare three local judges with human annotations on 2,700 RAG answers, against baselines that use no model. |
+| **Finding** | A baseline that never reads the answer scores 0.73 pooled, the same as the best pooled judge. Within a task it is at chance. |
+| **Limit** | Small quantised judges and one prompt; nothing here about larger judges. |
+
 ## Results
 
 Test split, 95% intervals from resampling sources. Thresholds were chosen on 600 separate
@@ -80,6 +91,15 @@ flowchart LR
 - Reproducibility check on 36 test responses per judge: re-scoring gave the committed Qwen and Mistral scores
   exactly. Llama 3.2's chat template inserts the current date into the prompt, so a re-run one day later moved its
   scores by up to 0.026; with the date fixed (now the case in `judge.py`) the difference is at most 0.008.
+
+## Design decisions
+
+- **The analysis plan came first.** Questions and metrics were written down before any test score existed; later
+  additions are listed as changes.
+- **One forward pass, no free text.** The score is the probability of "Yes" against "No", so there is no parser to
+  fail and a threshold can be chosen on separate data.
+- **Intervals resample sources, not answers**, because the six answers to one source are not independent.
+- **Baselines that use no model** (word overlap, task only) show how much of a score the judge actually earns.
 
 ## Limits
 
